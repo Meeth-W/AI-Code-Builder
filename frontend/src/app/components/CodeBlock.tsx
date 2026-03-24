@@ -26,21 +26,32 @@ export default function CodeBlock({ code, language, isStreaming }: CodeBlockProp
     const lines = str.split("\n");
 
     return lines.map((line, i) => {
-      // Very crude regex for basic coloring
-      const coloredLine = line
-        // Strings (double quotes)
-        .replace(/(".*?")/g, '<span class="text-green-400">$1</span>')
-        // Strings (single quotes)
-        .replace(/('.*?')/g, '<span class="text-green-400">$1</span>')
-        // Keywords
-        .replace(/\b(const|let|var|function|return|import|from|export|default|class|extends|if|else|for|while|await|async|try|catch)\b/g, '<span class="text-accent-bright">$1</span>')
-        // Types/Classes (Capitalized)
-        .replace(/\b([A-Z][a-zA-Z0-9_]*)\b/g, '<span class="text-yellow-300">$1</span>')
-        // Numbers
-        .replace(/\b(\d+)\b/g, '<span class="text-purple-400">$1</span>')
-        // Comments (single line)
-        .replace(/(\/\/.*)/g, '<span class="text-ash italic">$1</span>')
-        .replace(/(#.*)/g, '<span class="text-ash italic">$1</span>');
+      // More robust tokenization to avoid replacing inside already replaced HTML tags
+      const tokenRegex = /(".*?"|'.*?'|\/\/.*|#.*|\b(?:const|let|var|function|return|import|from|export|default|class|extends|if|else|for|while|await|async|try|catch|def|True|False|None)\b|\b[A-Z][a-zA-Z0-9_]*\b|\b\d+\b)/g;
+      
+      const escapedLine = line
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+
+      const coloredLine = escapedLine.replace(tokenRegex, (match) => {
+        if (match.startsWith('"') || match.startsWith("'")) {
+          return `<span class="text-green-400">${match}</span>`;
+        }
+        if (match.startsWith('//') || match.startsWith('#')) {
+          return `<span class="text-ash italic">${match}</span>`;
+        }
+        if (/^(const|let|var|function|return|import|from|export|default|class|extends|if|else|for|while|await|async|try|catch|def|True|False|None)$/.test(match)) {
+          return `<span class="text-accent-bright">${match}</span>`;
+        }
+        if (/^[A-Z][a-zA-Z0-9_]*$/.test(match)) {
+          return `<span class="text-yellow-300">${match}</span>`;
+        }
+        if (/^\d+$/.test(match)) {
+          return `<span class="text-purple-400">${match}</span>`;
+        }
+        return match;
+      });
 
       return (
         <div key={i} className="table-row">
